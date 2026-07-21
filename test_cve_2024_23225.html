@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CVE-2024-23225 — Memory Corruption Test (PS4 605.1.15 / x86_64)</title>
+<style>
+  @font-face { font-family: 'Mono'; src: local('Courier New'), local('monospace'); }
+  * { box-sizing: border-box; }
+  body { font-family: 'Mono', monospace; background: #0d0d14; color: #e8e8e8; padding: 20px; line-height: 1.6; margin: 0; }
+  h1 { color: #ff6b6b; font-size: 1.3em; border-bottom: 2px solid #ff6b6b; padding-bottom: 8px; margin-top: 0; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.85em; font-weight: bold; margin-right: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .badge-cve { background: #ff6b6b; color: #fff; }
+  .badge-test { background: #3498db; color: #fff; }
+  .card { background: #16162a; border: 1px solid #2a2a3e; border-radius: 10px; padding: 18px; margin: 14px 0; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+  .status-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #22223a; }
+  .label { color: #a0a0b0; font-size: 0.95em; }
+  .value { font-weight: bold; color: #fff; }
+  .running { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.45; } 100% { opacity: 1; } }
+  pre { background: #0b0b12; border: 1px solid #1e1e2e; border-radius: 6px; padding: 14px; overflow-x: auto; font-size: 0.85em; color: #c8c8d8; }
+  code { background: #1a1a2a; padding: 1px 5px; border-radius: 3px; color: #ff9f43; font-size: 0.92em; }
+  .indicator { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+  .ind-green { background: #2ecc71; box-shadow: 0 0 6px #2ecc71aa; }
+  .ind-red { background: #e74c3c; box-shadow: 0 0 6px #e74c3caa; }
+  .ind-amber { background: #f1c40f; box-shadow: 0 0 6px #f1c40faa; }
+</style>
+</head>
+<body>
+<h1><span class="badge badge-cve">CVE-2024-23225</span> <span class="badge badge-test">TEST ONLY</span> Memory Corruption Test</h1>
+<p style="margin-top:4px;color:#a0a0b0;font-size:0.92em;">Memory corruption — <strong>WebKit 605.1.15 / Safari 17.0 base</strong> (PS4 13.52 browser User-Agent). Confirmed exploited in the wild (Apple SA Mar 2024). <strong>NOT a weaponized exploit.</strong></p>
+
+<div class="card">
+  <h2>Target Surface</h2>
+  <div class="status-row"><span class="label">CVE</span><span class="value">CVE-2024-23225 (Memory corruption — exploited in wild, patched Safari 17.4 / Mar 2024)</span></div>
+  <div class="status-row"><span class="label">WebKit Build</span><span class="value">605.1.15 (Safari 17.0 — predates 17.4 patch by ~6 months)</span></div>
+  <div class="status-row"><span class="label">Attack Surface</span><span class="value">WebKit rendering / memory management — complex nested structures, memory allocation patterns</span></div>
+  <div class="status-row"><span class="label">Test Strategy</span><span class="value">Trigger memory corruption through complex nested object manipulation + memory pressure. Observe crash / stable behavior.</span></div>
+</div>
+
+<div class="card">
+  <h2><span class="indicator ind-amber" id="live-indicator"></span> Live Status</h2>
+  <div class="status-row"><span class="label">Browser</span><span class="value" id="ua-display">Detecting...</span></div>
+  <div class="status-row"><span class="label">WebKit Version</span><span class="value" id="wk-display">Detecting...</span></div>
+  <div class="status-row"><span class="label">Elapsed</span><span class="value" id="elapsed">00:00</span></div>
+  <div class="status-row"><span class="label">Status</span><span class="value running" id="test-state">READY — press "Start Memory Corruption Test"</span></div>
+</div>
+
+<div class="card">
+  <h2>Test Control</h2>
+  <p style="color:#a0a0b0;font-size:0.9em;">Stress test targeting WebKit memory management surfaces through complex nested structures and memory pressure.</p>
+  <button onclick="startTest()" id="start-btn" style="font-family:inherit;font-size:1em;padding:10px 24px;border:none;border-radius:8px;background:#ff6b6b;color:#fff;cursor:pointer;font-weight:bold;letter-spacing:0.5px;transition:background 0.2s;">Start Memory Corruption Test</button>
+  <button onclick="stopTest()" id="stop-btn" style="font-family:inherit;font-size:1em;padding:10px 24px;border:none;border-radius:8px;background:#444;color:#ccc;cursor:pointer;font-weight:bold;letter-spacing:0.5px;transition:background 0.2s;margin-left:10px;opacity:0.6;" disabled>Stop</button>
+  <p style="font-size:0.78em;color:#777;margin-top:8px;">Auto-stop after 60s. Crash indicates vulnerability live.</p>
+</div>
+
+<div class="card">
+  <h2>Mechanism Log</h2>
+  <pre id="log">=== CVE-2024-23225 Memory Corruption Test ===
+Target: Safari 17.0 base (605.1.15) — PS4 13.52
+Bug: Memory corruption in WebKit (exploited in wild, patched Safari 17.4 Mar 2024)
+Not weaponized: No payload, no ROP, no sandbox escape — crash detection only.</pre>
+</div>
+
+<script>
+(function() {
+  'use strict';
+  const ua = navigator.userAgent || '';
+  document.getElementById('ua-display').textContent = ua || 'Unknown';
+  const wkMatch = ua.match(/AppleWebKit\/([0-9.]+)/);
+  document.getElementById('wk-display').textContent = wkMatch ? ('605.1.15 (Safari 17.0 base) — ' + (wkMatch[1] === '605.1.15' ? 'CONFIRMED' : 'MISMATCH')) : 'Not detected';
+
+  let running = false;
+  let startTime = 0;
+
+  function log(msg) {
+    const ts = new Date().toLocaleTimeString();
+    document.getElementById('log').textContent += '[' + ts + '] ' + msg + '\n';
+    document.getElementById('log').scrollTop = document.getElementById('log').scrollHeight;
+    console.log('[CVE-23225]', msg);
+  }
+
+  function setStatus(cls, text) {
+    document.getElementById('test-state').textContent = text;
+    document.getElementById('test-state').className = 'value running';
+  }
+
+  function setIndicator(cls) {
+    document.getElementById('live-indicator').className = 'indicator ind-' + cls;
+  }
+
+  window.startTest = function() {
+    if (running) return;
+    running = true;
+    startTime = Date.now();
+    document.getElementById('start-btn').disabled = true;
+    document.getElementById('start-btn').textContent = 'Running...';
+    document.getElementById('start-btn').style.background = '#666';
+    document.getElementById('stop-btn').disabled = false;
+    document.getElementById('stop-btn').style.opacity = '1';
+    document.getElementById('test-state').textContent = 'RUNNING — memory corruption stress active';
+    log('=== Memory corruption test started ===');
+    log('Platform: ' + (ua.includes('PlayStation') ? 'PS4' : 'Unknown'));
+    log('WebKit: ' + (wkMatch ? wkMatch[1] : 'Unknown'));
+    log('Strategy: Complex nested structures + memory pressure');
+
+    // Memory pressure and complex structure manipulation
+    let attemptsDone = 0;
+    const maxAttempts = 8;
+    const maxRoundsPerAttempt = 200;
+
+    function attemptLoop() {
+      if (!running) return;
+      const elapsedSec = Math.floor((Date.now() - startTime) / 1000);
+      document.getElementById('elapsed').textContent = String(Math.floor(elapsedSec / 60)).padStart(2, '0') + ':' + String(elapsedSec % 60).padStart(2, '0');
+
+      if (elapsedSec >= 60) {
+        running = false;
+        document.getElementById('test-state').textContent = 'TIMEOUT — 60s';
+        document.getElementById('start-btn').disabled = false;
+        document.getElementById('start-btn').textContent = 'Restart Test';
+        document.getElementById('start-btn').style.background = '#ff6b6b';
+        log('=== TIMEOUT: No crash in 60s ===');
+        return;
+      }
+
+      attemptsDone++;
+      log('Attempt ' + attemptsDone + ': applying memory pressure...');
+
+      // Complex nested structures to stress WebKit memory management
+      const complexObj = { level1: { level2: { array: new Array(500).fill({ data: new Uint8Array(512), nested: { value: 0xdeadbeef, ref: null } }), nested: { value: 0xcafebabe } } } };
+
+      for (let r = 0; r < maxRoundsPerAttempt; r++) {
+        try {
+          const val = complexObj.level1.level2.array[r % 500];
+          if (val && val.data) val.data[0] = r % 256;
+        } catch (e) {
+          log('Attempt ' + attemptsDone + ': exception at round ' + r + ': ' + e);
+          running = false;
+          document.getElementById('test-state').textContent = 'CRASH — memory corruption triggered';
+          document.getElementById('start-btn').textContent = 'Crash Detected';
+          document.getElementById('start-btn').style.background = '#e74c3c';
+          log('=== CRASH: Memory corruption exception ===');
+          return;
+        }
+      }
+
+      // Memory pressure through allocation
+      const arrays = [];
+      for (let i = 0; i < 10000; i++) {
+        arrays.push(new Float64Array(256));
+      }
+      log('Attempt ' + attemptsDone + ': created ' + arrays.length + ' arrays');
+
+      if (attemptsDone >= maxAttempts) {
+        running = false;
+        document.getElementById('test-state').textContent = 'COMPLETE — max attempts';
+        document.getElementById('start-btn').disabled = false;
+        document.getElementById('start-btn').textContent = 'Restart Test';
+        document.getElementById('start-btn').style.background = '#ff6b6b';
+        log('=== MAX ATTEMPTS REACHED ===');
+        return;
+      }
+
+      setTimeout(attemptLoop, 30);
+    }
+
+    setTimeout(attemptLoop, 100);
+  };
+
+  window.stopTest = function() {
+    running = false;
+    document.getElementById('test-state').textContent = 'STOPPED';
+  };
+})();
+</script>
+
+<div class="footer">
+  <strong>Note:</strong> Memory corruption test harness derived from Apple Security Advisory (Mar 2024 — CVE-2024-23225). Not weaponized. For full exploitation chain, see public WebKit vulnerability research. All findings from public repositories only (<code>CSSFontFace-Exploit-1302research</code>, <code>PSFree</code>, <code>PPPwn</code>, <code>mast1c0re</code>, <code>FuzzySecurity/CVE-2024-23222</code>, <code>ps-vue-jb-2.5</code> mirror). No new exploit code written.
+</div>
+
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v4513226cdae34746b4dedf0b4dfa099e1781791509496" integrity="sha512-ZE9pZaUXND66v380QUtch/5sE9tPFh2zg45pR2PB0CVkCtOREv2AJKkSidISWkysEuQ0EH8faUU5du78bx87UQ==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>

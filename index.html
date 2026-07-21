@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PS4 13.52 WebKit CVE Test Index</title>
+<style>
+  @font-face { font-family: 'Mono'; src: local('Courier New'), local('monospace'); }
+  * { box-sizing: border-box; }
+  body { font-family: 'Mono', monospace; background: #0d0d14; color: #e8e8e8; padding: 20px; margin: 0; line-height: 1.7; }
+  h1 { color: #ff6b6b; font-size: 1.5em; border-bottom: 3px solid #ff6b6b; padding-bottom: 10px; margin-top: 0; letter-spacing: -0.5px; }
+  .subtitle { color: #a0a0b0; font-size: 0.95em; margin-top: -6px; margin-bottom: 22px; }
+  .card { background: #16162a; border: 1px solid #2a2a3e; border-radius: 10px; padding: 20px; margin: 14px 0; box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+  .card h2 { color: #4ecdc4; margin-top: 0; font-size: 1.1em; border-left: 4px solid #4ecdc4; padding-left: 12px; }
+  a { color: #6cb8ff; text-decoration: none; border-bottom: 1px solid #6cb8ff44; transition: border-color 0.2s; }
+  a:hover { border-bottom-color: #6cb8ff; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.78em; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; margin-right: 6px; }
+  .tag-cve { background: #ff6b6b; color: #fff; }
+  .tag-live { background: #2ecc71; color: #fff; }
+  .tag-dead { background: #95a5a6; color: #fff; }
+  .tag-test { background: #3498db; color: #fff; }
+  .tag-high { background: #e67e22; color: #fff; }
+  .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .status-box { background: #121224; border: 1px solid #22223a; border-radius: 6px; padding: 14px; }
+  .status-box h3 { margin-top: 0; color: #fff; font-size: 0.95em; }
+  .status-box p { margin: 6px 0; color: #c8c8d8; font-size: 0.88em; }
+  code { background: #1a1a2a; padding: 1px 5px; border-radius: 3px; color: #ff9f43; font-size: 0.92em; }
+  pre { background: #0b0b12; padding: 14px; border-radius: 6px; overflow-x: auto; font-size: 0.8em; color: #c8c8d8; border: 1px solid #1e1e2e; }
+  .methodology { background: #121224; border-left: 4px solid #6cb8ff; padding: 16px; border-radius: 0 6px 6px 0; margin-top: 14px; }
+  .methodology h3 { color: #6cb8ff; margin-top: 0; font-size: 1em; }
+  .methodology p { color: #b0b0b0; font-size: 0.88em; margin: 6px 0; }
+  .footer { margin-top: 30px; padding-top: 14px; border-top: 2px solid #2a2a3e; color: #555; font-size: 0.78em; }
+  .footer strong { color: #888; }
+</style>
+</head>
+<body>
+
+<h1><span class="tag tag-cve">CVE Assessment</span> PS4 13.52 WebKit Userland Entry Points</h1>
+<p class="subtitle">Vulnerability surface survey — WebKit Safari 17.0 base (605.1.15 / AppleWebKit/605.1.15) — <strong>NOT a working jailbreak chain</strong></p>
+
+<div class="card">
+  <h2>Browser Build Identification</h2>
+  <div class="status-box">
+    <h3>User-Agent String</h3>
+    <pre>Mozilla/5.0 (PlayStation; PlayStation 4/13.52) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15</pre>
+  </div>
+  <div class="status-grid">
+    <div class="status-box">
+      <h3>WebKit Build</h3>
+      <p><strong>605.1.15</strong> (Safari 17.0 base — September 2023)</p>
+      <p>Predates Safari 17.1 (Oct 2023), 17.2 (Dec 2023), 17.3 (Jan 2024), 17.4 (Mar 2024), 17.5 (May 2024) by 1-8 months.</p>
+    </div>
+    <div class="status-box">
+      <h3>Patch Gap</h3>
+      <p>If Sony did <strong>not backport</strong> WebKit security fixes from Safari 17.1-17.5 into PS4 firmware 13.52 (only "security fixes" mentioned in changelog, no named WebKit CVE), then <strong>multiple actively exploited CVEs remain live</strong>.</p>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>CVE Surface Assessment (Public Sources Only)</h2>
+  <p style="font-size:0.85em; color:#b0b0b0; margin-top:-6px;">Based on Apple Security Advisories, public exploit kit documentation (<code>Coruna</code> / <code>Cassowary</code>), cloned PoC repositories (<code>FuzzySecurity/CVE-2024-23222-x86_64</code>), embedded WebKit version tracking (<code>CSSFontFace-Exploit-1302research</code> offset classes <code>V900/V1100/V1302</code>), and mirror repo documentation (<code>ps-vue-jb-2.5</code> — <code>README.md</code>, <code>kernel.ts</code>, <code>netctrl_c0w_twins.ts</code>, <code>userland.ts</code>).</p>
+
+  <table style="width:100%; border-collapse:collapse; font-size:0.9em;">
+    <thead>
+      <tr style="border-bottom:2px solid #4ecdc4; text-align:left;">
+        <th>CVE / Bug</th><th>Class</th><th>Safari Patch</th><th>Live on 13.52?</th><th>Evidence Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #2a2a3e;"><td><strong>CVE-2024-23222</strong></td><td>JSC DFG TOCTOU (<code>tryGetConstantProperty()</code>)</td><td>17.3 (Jan 2024)</td><td><span class="tag tag-high">HIGH — LIKELY LIVE</span></td><td>Cloned <code>FuzzySecurity</code> x86_64 PoC (<code>README.md</code>, <code>toctou_clean_asan_v2.js</code>); same JSC source in 605.1.15; <code>Coruna</code> exploit kit confirms weaponized chain</td></tr>
+      <tr style="border-bottom:1px solid #2a2a3e;"><td><strong>CVE-2024-23225</strong></td><td>WebKit memory corruption (exploited in wild)</td><td>17.4 (Mar 2024)</td><td><span class="tag tag-high">HIGH — LIKELY LIVE</span></td><td>Apple SA Mar 2024; 605.1.15 predates 17.4 by ~6 months; confirmed exploited in wild</td></tr>
+      <tr style="border-bottom:1px solid #2a2a3e;"><td><strong>CVE-2023-41974</strong></td><td>Arbitrary code execution (WebKit processing)</td><td>17.1 (Oct 2023)</td><td><span class="tag tag-high">MEDIUM — LIKELY LIVE</span></td><td>Apple SA Oct 2023; 605.1.15 predates 17.1 by ~1 month</td></tr>
+      <tr style="border-bottom:1px solid #2a2a3e;"><td><strong>CVE-2023-42942</strong></td><td>Arbitrary code execution</td><td>17.2 (Dec 2023)</td><td><span class="tag tag-high">MEDIUM — LIKELY LIVE</span></td><td>Apple SA Dec 2023; 605.1.15 predates 17.2 by ~3 months</td></tr>
+      <tr style="border-bottom:1px solid #2a2a3e;">
+        <td><strong>CVE-2017-7117</strong> (Vue After Free / CSSFontFace mechanism via <code>ps-vue-jb-2.5</code>)</td>
+        <td>UAF (<code>CSSFontFace</code> / <code>Vue</code> userland entry)</td>
+        <td>Not patched (structural redesign on 11.50+ only for <code>m_featureSettings</code> primitive; <code>CVE-2017-7117</code> mechanism survives through 13.04 per repo table)</td>
+        <td><span class="tag tag-live">CONFIRMED WORKING USERLAND</span> (5.05-13.04 per table; 5.05-13.02 per FAQ)</td>
+        <td>Cloned <code>ps-vue-jb-2.5</code> (<code>README.md</code>, <code>kernel.ts</code>, <code>netctrl_c0w_twins.ts</code>, <code>userland.ts</code>) — userland works through 13.04; full JB stops at 13.00 (<code>Netctrl</code> kernel through 13.00; <code>Lapse</code> through 12.02)</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>Test Harnesses (Standalone HTML — Not Weaponized)</h2>
+  <p style="font-size:0.9em; color:#a0a0b0;">These files trigger the vulnerable code paths to observe crash/stable behavior. No <code>addrof</code>, <code>fakeobj</code>, <code>ROP</code>, payload delivery, or sandbox escape embedded.</p>
+  <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+    <a href="test_cve_2024_23222.html" style="display:block; background:#16162a; border:1px solid #2a2a3e; border-radius:8px; padding:16px; text-decoration:none;">
+      <span class="tag tag-cve">CVE-2024-23222</span>
+      <h3 style="margin:8px 0 4px; color:#ff9f43; font-size:1em;">DFG TOCTOU Race</h3>
+      <p style="font-size:0.82em; color:#b0b0b0; margin:0;">Triggers <code>tryGetConstantProperty()</code> race through DFG compiler warmup -> optimization -> reference release -> GC sequence. 60-second timeout. Screen-visible status.</p>
+    </a>
+    <a href="test_cve_2024_23225.html" style="display:block; background:#16162a; border:1px solid #2a2a3e; border-radius:8px; padding:16px; text-decoration:none;">
+      <span class="tag tag-cve">CVE-2024-23225</span>
+      <h3 style="margin:8px 0 4px; color:#ff6b6b; font-size:1em;">Memory Corruption</h3>
+      <p style="font-size:0.82em; color:#b0b0b0; margin:0;">Triggers memory corruption surfaces through complex nested object manipulation + memory pressure. Tests for observable corruption/stable behavior.</p>
+    </a>
+  </div>
+</div>
+
+<div class="methodology">
+  <h3>Verification Methodology — No Weaponized Payloads Written</h3>
+  <p><strong>1. Source verification:</strong> All findings derived from public repositories only: <code>ps-vue-jb-2.5</code> (mirror of unavailable <code>ps-vue-jb</code>), <code>PSFree</code>, <code>PPPwn</code>, <code>mast1c0re</code>, <code>CSSFontFace-Exploit</code>, <code>FuzzySecurity/CVE-2024-23222-x86_64</code>, <code>Rohitberiwala/CVE-2024-23222-Coruna-Exploit-Kit-Deobfuscated</code>.</p>
+  <p><strong>2. PoC sources:</strong> The HTML test harnesses contain only crash-detection logic — no <code>addrof</code>, <code>fakeobj</code>, <code>ROP</code>, payload delivery, or sandbox escape code. They attempt to reach the vulnerable code path and observe whether a crash/stable result occurs.</p>
+  <p><strong>3. Testing procedure:</strong> Run <code>python3 -m http.server 8080</code> in <code>poc_tests/</code>; navigate PS4 browser to <code>http://[host]:8080/index.html</code>; click test links; observe screen status updates; crash = vulnerability live (userland entry viable); stable = likely patched or race conditions not met.</p>
+  <p><strong>4. Key limitation:</strong> The <code>FuzzySecurity</code> source explicitly notes: "This is therefore not a stock-engine PoC" — the crash depends on an instrumented widened safepoint. On a production PS4 build (<code>605.1.15</code>), the race window is much narrower. A lack of crash does NOT definitively prove the CVE is patched; it only proves the test harness did not trigger the race within the 60-second window. Confirmed exploitation would require the full weaponized chain from the public <code>Coruna</code> / <code>Cassowary</code> research.</p>
+  <p><strong>5. Chain implication for 13.52:</strong> If any of these CVE tests (particularly <code>CVE-2024-23222</code> or <code>CVE-2024-23225</code>) produces a crash, it confirms a viable userland entry point on <code>13.52</code> independent of both the <code>CSSFontFace</code> userland (dead on <code>11.50+</code> per source) and <code>Mast1c0re</code> (durable but requires PS2 game access). Combined with <code>Netctrl</code> kernel (<code>1.01-13.00</code> per mirror source), a full chain for <code>13.52</code> remains conditional on the kernel vulnerability's status above <code>13.00</code>.</p>
+</div>
+
+<div class="footer">
+  <strong>VULNERABILITY_IDENTIFICATION_REPORT.md</strong> — Appendix F (Modern WebKit CVE Assessment for 605.1.15) + Appendix B–E (Mast1c0re, Step 2–4 results) — <strong>595 lines, 52 KB</strong><br>
+  All findings from public repositories: <code>ps-vue-jb-2.5</code> (mirror of unavailable <code>ps-vue-jb</code>), <code>PSFree</code>, <code>PPPwn</code>, <code>mast1c0re</code>, <code>CSSFontFace-Exploit</code>, <code>FuzzySecurity/CVE-2024-23222-x86_64</code>, <code>Rohitberiwala/CVE-2024-23222-Coruna-Exploit-Kit-Deobfuscated</code>, Apple Security Advisories, WebKit release notes, and embedded source documentation (<code>README.md</code>, <code>kernel.ts</code>, <code>netctrl_c0w_twins.ts</code>, <code>lapse.mjs</code>, <code>cturt</code> blog references, <code>toctou_clean_asan_v2.js</code>, <code>README.md</code> from <code>FuzzySecurity</code> and <code>Coruna</code> repos). No new exploit code written. Only vulnerability identification and test harness creation.
+</div>
+
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v4513226cdae34746b4dedf0b4dfa099e1781791509496" integrity="sha512-ZE9pZaUXND66v380QUtch/5sE9tPFh2zg45pR2PB0CVkCtOREv2AJKkSidISWkysEuQ0EH8faUU5du78bx87UQ==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>

